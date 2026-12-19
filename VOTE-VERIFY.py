@@ -22,8 +22,8 @@ AUTHORIZED_ADMINS = {"ADMIN"}  # Add Student Numbers here to grant Admin access
 SMTP_ENABLED = True
 SMTP_SERVER = "smtp.gmail.com"
 SMTP_PORT = 587
-SMTP_USER = "ivanmula74@gmail.com"
-SMTP_PASSWORD = "jwymllmunpvohons"
+SMTP_USER = "ivanmula74@gmail.com"  
+SMTP_PASSWORD = "jwymllmunpvohons"  
 
 # ==========================================
 # DATA STRUCTURES
@@ -317,35 +317,68 @@ BASE_LAYOUT = """
   <div class="ambient-orb orb-3"></div>
 
   <!-- Navbar -->
-  <nav class="bg-white/85 backdrop-blur-md border-b border-[#e3d9c3]/70 px-6 h-16 flex items-center justify-between shadow-sm sticky top-0 z-40">
-    <a href="/" class="text-xl font-bold flex items-center gap-2 transition hover:scale-105">
-      <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ff643c] to-[#801b12] text-white flex items-center justify-center shadow-md">🗳️</span>
-      <span><span class="text-[#102d54]">Vote-Verify</span> <span class="text-[#801b12]">Elections</span></span>
-    </a>
-    <div class="flex items-center gap-2 md:gap-4 text-sm font-medium h-full">
-      <a href="/" class="h-full flex items-center px-3 hover:text-[#ff643c] transition">Home</a>
-      <a href="/register" class="h-full flex items-center px-3 hover:text-[#ff643c] transition">Register</a>
-      <a href="/login" class="h-full flex items-center px-3 hover:text-[#ff643c] transition">Login</a>
-      <a href="/candidates" class="h-full flex items-center px-3 hover:text-[#ff643c] transition">Candidates</a>
-      <a href="/ballot" class="h-full flex items-center px-3 hover:text-[#ff643c] transition">Digital Ballot</a>
-      <a href="/receipt" class="h-full flex items-center px-3 hover:text-[#ff643c] transition">Receipt</a>
-      <a href="/dashboard" class="h-full flex items-center px-3 hover:text-[#ff643c] transition">Live Dashboard</a>
+  <nav class="bg-white/85 backdrop-blur-md border-b border-[#e3d9c3]/70 px-4 sm:px-6 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto h-16 flex items-center justify-between gap-2">
+      <a href="/" class="text-lg sm:text-xl font-bold flex items-center gap-2 shrink-0 transition hover:scale-105">
+        <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#ff643c] to-[#801b12] text-white flex items-center justify-center shadow-md text-sm sm:text-base">🗳️</span>
+        <span><span class="text-[#102d54]">Vote-Verify</span> <span class="text-[#801b12]">Elections</span></span>
+      </a>
+
+      <!-- Desktop Menu -->
+      <div class="hidden lg:flex items-center gap-1 xl:gap-3 text-sm font-medium h-full">
+        <a href="/" class="h-full flex items-center px-2.5 hover:text-[#ff643c] transition">Home</a>
+        <a href="/register" class="h-full flex items-center px-2.5 hover:text-[#ff643c] transition">Register</a>
+        <a href="/login" class="h-full flex items-center px-2.5 hover:text-[#ff643c] transition">Login</a>
+        <a href="/candidates" class="h-full flex items-center px-2.5 hover:text-[#ff643c] transition">Candidates</a>
+        <a href="/ballot" class="h-full flex items-center px-2.5 hover:text-[#ff643c] transition">Digital Ballot</a>
+        <a href="/receipt" class="h-full flex items-center px-2.5 hover:text-[#ff643c] transition">Receipt</a>
+        <a href="/dashboard" class="h-full flex items-center px-2.5 hover:text-[#ff643c] transition">Live Dashboard</a>
+        {% if user_is_admin %}
+          <a href="/admin" class="px-3.5 py-1.5 rounded-full bg-orange-50 border border-orange-200 text-[#801b12] font-bold hover:bg-[#801b12] hover:text-white transition">Admin</a>
+        {% else %}
+          <a href="/admin-login" class="px-3 py-1.5 rounded-full bg-gray-100 border border-gray-200 text-gray-600 text-xs font-bold hover:bg-[#102d54] hover:text-white transition">Admin Login</a>
+        {% endif %}
+        {% if user %}
+          <a href="/logout" class="px-3.5 py-1.5 rounded-full bg-[#fdf8ec] border border-gray-300 text-xs font-bold shadow-sm hover:border-[#ff643c] transition" title="Click to log out">
+            {{ user.full_name.split(',')[0] }} ✕
+          </a>
+        {% else %}
+          <span class="px-3.5 py-1.5 rounded-full bg-[#fdf8ec] border border-gray-300 text-xs font-bold shadow-sm">Guest</span>
+        {% endif %}
+      </div>
+
+      <!-- Mobile & iPad Controls -->
+      <div class="flex items-center gap-2 lg:hidden shrink-0">
+        {% if user %}
+          <a href="/logout" class="px-3 py-1 rounded-full bg-[#fdf8ec] border border-gray-300 text-xs font-bold">{{ user.full_name.split(',')[0] }} ✕</a>
+        {% else %}
+          <span class="px-3 py-1 rounded-full bg-[#fdf8ec] border border-gray-300 text-xs font-bold">Guest</span>
+        {% endif %}
+        <button type="button" onclick="document.getElementById('mobile-nav').classList.toggle('hidden')"
+          class="p-2 rounded-xl border border-[#e3d9c3] bg-white text-[#102d54] hover:bg-orange-50 transition" aria-label="Toggle Menu">
+          ☰
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Mobile Dropdown -->
+    <div id="mobile-nav" class="hidden lg:hidden pb-4 pt-2 border-t border-[#e3d9c3]/70 space-y-1 text-sm font-semibold">
+      <a href="/" class="block px-3 py-2 rounded-xl hover:bg-orange-50">Home</a>
+      <a href="/register" class="block px-3 py-2 rounded-xl hover:bg-orange-50">Register</a>
+      <a href="/login" class="block px-3 py-2 rounded-xl hover:bg-orange-50">Login</a>
+      <a href="/candidates" class="block px-3 py-2 rounded-xl hover:bg-orange-50">Candidates</a>
+      <a href="/ballot" class="block px-3 py-2 rounded-xl hover:bg-orange-50">Digital Ballot</a>
+      <a href="/receipt" class="block px-3 py-2 rounded-xl hover:bg-orange-50">Receipt</a>
+      <a href="/dashboard" class="block px-3 py-2 rounded-xl hover:bg-orange-50">Live Dashboard</a>
       {% if user_is_admin %}
-        <a href="/admin" class="px-3.5 py-1.5 rounded-full bg-orange-50 border border-orange-200 text-[#801b12] font-bold hover:bg-[#801b12] hover:text-white transition">Admin</a>
+        <a href="/admin" class="block px-3 py-2 rounded-xl bg-orange-50 text-[#801b12] font-bold">Admin Dashboard</a>
       {% else %}
-        <a href="/admin-login" class="px-3 py-1.5 rounded-full bg-gray-100 border border-gray-200 text-gray-600 text-xs font-bold hover:bg-[#102d54] hover:text-white transition">Admin Login</a>
-      {% endif %}
-      {% if user %}
-        <a href="/logout" class="px-4 py-1.5 rounded-full bg-[#fdf8ec] border border-gray-300 text-xs font-bold shadow-sm hover:border-[#ff643c] transition" title="Click to log out">
-          {{ user.full_name.split(',')[0] }} ✕
-        </a>
-      {% else %}
-        <span class="px-4 py-1.5 rounded-full bg-[#fdf8ec] border border-gray-300 text-xs font-bold shadow-sm">Guest</span>
+        <a href="/admin-login" class="block px-3 py-2 rounded-xl bg-gray-100 text-gray-700 font-bold">Admin Login</a>
       {% endif %}
     </div>
   </nav>
 
-  <main class="max-w-6xl mx-auto p-6 page-enter">
+  <main class="max-w-6xl mx-auto p-4 sm:p-6 page-enter">
     __CONTENT__
   </main>
 </body>
@@ -618,7 +651,7 @@ def candidates():
              data-initials="{{ c.initials }}"
              data-photo="{{ c.photo or '' }}"
              data-platform="{{ c.platform }}"
-             class="candidate-card snap-center shrink-0 w-72 glass-card rounded-3xl p-6 cursor-pointer flex flex-col justify-between text-center">
+             class="candidate-card snap-center shrink-0 w-[82vw] max-w-[288px] sm:w-72 glass-card rounded-3xl p-6 cursor-pointer flex flex-col justify-between text-center">
           <div>
             <div class="w-24 h-24 mx-auto rounded-2xl bg-gradient-to-br from-[#ff643c] to-[#801b12] text-white flex items-center justify-center text-2xl font-extrabold shadow-md overflow-hidden border-2 border-white">
               {% if c.photo %}
@@ -1261,6 +1294,11 @@ def reset():
     for slot in ELECTION_DATA["hourly_flow"]:
         ELECTION_DATA["hourly_flow"][slot] = 0
     return jsonify(get_stats())
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
 
 
 if __name__ == "__main__":
