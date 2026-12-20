@@ -160,7 +160,7 @@ def send_approval_email(to_email, full_name, student_no, login_url="http://127.0
         f"Hello {full_name},\n\n"
         f"Good news! Your voter registration (Student No: {student_no}) for the "
         f"SY 2026-2027 Vote-Verify Elections has been APPROVED by the administrator.\n\n"
-        f"You can now log in and cast your ballot at: {login_url}\n\n"
+        f"You can now log in and cast your ballot at: {https://vote-verify-production.up.railway.app/}\n\n"
         f"Thank you,\nVote-Verify Elections Team"
     )
 
@@ -2109,7 +2109,6 @@ def reset():
     for slot in ELECTION_DATA["hourly_flow"]:
         ELECTION_DATA["hourly_flow"][slot] = 0
     return jsonify(get_stats())
-
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
