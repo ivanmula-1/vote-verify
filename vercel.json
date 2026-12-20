@@ -1,0 +1,9 @@
+{
+"version": 2,
+"builds": [
+{ "src": "VOTE-VERIFY.py", "use": "@vercel/python" }
+],
+"routes": [
+{ "src": "/(.*)", "dest": "VOTE-VERIFY.py" }
+]
+}
