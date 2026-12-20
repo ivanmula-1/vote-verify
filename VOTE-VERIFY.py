@@ -1,3 +1,4 @@
+from collections import deque
 from datetime import datetime
 from email.message import EmailMessage
 import hashlib
