@@ -5,11 +5,43 @@ import hashlib
 import os
 import random
 import smtplib
+import threading
 
 from flask import Flask, jsonify, redirect, render_template_string, request, session, url_for
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"))
+def send_approval_email(to_email, full_name, student_no, login_url="http://127.0.0.1:5000/login"):
+    """Sends an automated approval email via SMTP in the background so it never blocks or crashes."""
+    subject = "Vote-Verify Elections: Your Voter Account is Approved!"
+    body = (
+        f"Hello {full_name},\n\n"
+        f"Good news! Your voter registration (Student No: {student_no}) for the "
+        f"SY 2026-2027 Vote-Verify Elections has been APPROVED by the administrator.\n\n"
+        f"You can now log in and cast your ballot at: {login_url}\n\n"
+        f"Thank you,\nVote-Verify Elections Team"
+    )
+    if not SMTP_ENABLED or not SMTP_USER or not SMTP_PASSWORD:
+        print(f"\n[EMAIL PREVIEW -> {to_email}]\nSubject: {subject}\n{body}\n")
+        return False
+
+    def _send():
+        try:
+            msg = EmailMessage()
+            msg["Subject"] = subject
+            msg["From"] = SMTP_USER
+            msg["To"] = to_email
+            msg.set_content(body)
+            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=6) as server:
+                server.starttls()
+                server.login(SMTP_USER, SMTP_PASSWORD)
+                server.send_message(msg)
+            print(f"[EMAIL SENT] Approval email sent to {to_email}")
+        except Exception as e:
+            print(f"[EMAIL ERROR] Could not send to {to_email}: {e}")
+
+    threading.Thread(target=_send, daemon=True).start()
+    return True
+
 app.secret_key = "vote_verify_secret_key"
 
 # ==========================================
@@ -919,8 +951,9 @@ def admin():
             voter = PENDING_VOTERS.pop(sno, None)
             if voter:
                 APPROVED_VOTERS[sno] = voter
-                sent = send_approval_email(voter["email"], voter["full_name"], sno)
-                note = "Approval email sent!" if sent else "Approved! (Email preview printed in PyCharm Run window.)"
+                login_url = request.host_url.rstrip("/") + url_for("login")
+                sent = send_approval_email(voter["email"], voter["full_name"], sno, login_url)
+                note = "Approval email queued to send!" if sent else "Approved! (Email preview printed in console.)"
                 message = f"Approved voter {voter['full_name']} ({sno}). {note}"
         elif action == "reject_voter":
             sno = request.form.get("student_no", "").strip().upper()
@@ -1299,7 +1332,6 @@ def reset():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
-
 
 if __name__ == "__main__":
     app.run(debug=True)
