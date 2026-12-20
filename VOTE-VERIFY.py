@@ -10,38 +10,7 @@ import threading
 from flask import Flask, jsonify, redirect, render_template_string, request, session, url_for
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-def send_approval_email(to_email, full_name, student_no, login_url="http://127.0.0.1:5000/login"):
-    """Sends an automated approval email via SMTP in the background so it never blocks or crashes."""
-    subject = "Vote-Verify Elections: Your Voter Account is Approved!"
-    body = (
-        f"Hello {full_name},\n\n"
-        f"Good news! Your voter registration (Student No: {student_no}) for the "
-        f"SY 2026-2027 Vote-Verify Elections has been APPROVED by the administrator.\n\n"
-        f"You can now log in and cast your ballot at: {login_url}\n\n"
-        f"Thank you,\nVote-Verify Elections Team"
-    )
-    if not SMTP_ENABLED or not SMTP_USER or not SMTP_PASSWORD:
-        print(f"\n[EMAIL PREVIEW -> {to_email}]\nSubject: {subject}\n{body}\n")
-        return False
-
-    def _send():
-        try:
-            msg = EmailMessage()
-            msg["Subject"] = subject
-            msg["From"] = SMTP_USER
-            msg["To"] = to_email
-            msg.set_content(body)
-            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=6) as server:
-                server.starttls()
-                server.login(SMTP_USER, SMTP_PASSWORD)
-                server.send_message(msg)
-            print(f"[EMAIL SENT] Approval email sent to {to_email}")
-        except Exception as e:
-            print(f"[EMAIL ERROR] Could not send to {to_email}: {e}")
-
-    threading.Thread(target=_send, daemon=True).start()
-    return True
-
+app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"))
 app.secret_key = "vote_verify_secret_key"
 
 # ==========================================
@@ -54,8 +23,9 @@ AUTHORIZED_ADMINS = {"ADMIN"}  # Add Student Numbers here to grant Admin access
 SMTP_ENABLED = True
 SMTP_SERVER = "smtp.gmail.com"
 SMTP_PORT = 587
-SMTP_USER = "ivanmula74@gmail.com"  
-SMTP_PASSWORD = "jwymllmunpvohons"  
+SMTP_USER = "ivanmula74@gmail.com"
+SMTP_PASSWORD = "jwymllmunpvohons"
+
 
 # ==========================================
 # DATA STRUCTURES
@@ -183,33 +153,37 @@ def is_admin():
     return bool(user and user.get("student_no") in AUTHORIZED_ADMINS)
 
 
-def send_approval_email(to_email, full_name, student_no):
-    """Sends an automated approval email via SMTP, or prints a preview if SMTP is disabled."""
+def send_approval_email(to_email, full_name, student_no, login_url="http://127.0.0.1:5000/login"):
+    """Sends an automated approval email via SMTP in the background so it never blocks or crashes."""
     subject = "Vote-Verify Elections: Your Voter Account is Approved!"
     body = (
         f"Hello {full_name},\n\n"
         f"Good news! Your voter registration (Student No: {student_no}) for the "
         f"SY 2026-2027 Vote-Verify Elections has been APPROVED by the administrator.\n\n"
-        f"You can now log in and cast your ballot at: http://127.0.0.1:5000/login\n\n"
+        f"You can now log in and cast your ballot at: {login_url}\n\n"
         f"Thank you,\nVote-Verify Elections Team"
     )
     if not SMTP_ENABLED or not SMTP_USER or not SMTP_PASSWORD:
         print(f"\n[EMAIL PREVIEW -> {to_email}]\nSubject: {subject}\n{body}\n")
         return False
-    try:
-        msg = EmailMessage()
-        msg["Subject"] = subject
-        msg["From"] = SMTP_USER
-        msg["To"] = to_email
-        msg.set_content(body)
-        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
-            server.starttls()
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            server.send_message(msg)
-        return True
-    except Exception as e:
-        print(f"[EMAIL ERROR] Could not send to {to_email}: {e}")
-        return False
+
+    def _send():
+        try:
+            msg = EmailMessage()
+            msg["Subject"] = subject
+            msg["From"] = SMTP_USER
+            msg["To"] = to_email
+            msg.set_content(body)
+            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=6) as server:
+                server.starttls()
+                server.login(SMTP_USER, SMTP_PASSWORD)
+                server.send_message(msg)
+            print(f"[EMAIL SENT] Approval email sent to {to_email}")
+        except Exception as e:
+            print(f"[EMAIL ERROR] Could not send to {to_email}: {e}")
+
+    threading.Thread(target=_send, daemon=True).start()
+    return True
 
 
 def get_stats():
@@ -1332,6 +1306,3 @@ def reset():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
-
-if __name__ == "__main__":
-    app.run(debug=True)
