@@ -1389,4 +1389,78 @@ def dashboard():
       const deptVotes = [{% for d in departments.values() %}{{ d.voted }},{% endfor %}];
       const totalVotes = deptVotes.reduce((a, b) => a + b, 0);
       new Chart(document.getElementById('donutChart'), {
-        type: '
+        type: 'doughnut',
+        data: {
+          labels: totalVotes === 0 ? ['No votes yet'] : {{ departments.keys()|list|tojson }},
+          datasets: [{
+            data: totalVotes === 0 ? [1] : deptVotes,
+            backgroundColor: totalVotes === 0 ? ['#efe8d8'] : ['#ff643c', '#f5ebd6', '#102d54', '#801b12']
+          }]
+        }
+      });
+    </script>
+    """
+    return render_page(
+        html,
+        stats=get_stats(),
+        leaders=leaders,
+        departments=ELECTION_DATA["departments"],
+        hourly_flow=ELECTION_DATA["hourly_flow"],
+        set_count=len(VOTED_STUDENT_IDS),
+        processed_count=PROCESSED_QUEUE_COUNT,
+        pending_count=len(VOTE_QUEUE),
+        tally_count=len(TALLY_MAP),
+        receipt_count=len(RECEIPTS_MAP),
+    )
+
+
+@app.route("/api/simulate", methods=["POST"])
+def simulate():
+    if not is_admin():
+        return jsonify({"error": "Unauthorized"}), 403
+    year_keys = list(ELECTION_DATA["departments"].keys())
+    for _ in range(25):
+        yr = random.choice(year_keys)
+        choices = {}
+        for pos in POSITION_ORDER:
+            pos_cands = [c["name"] for c in CANDIDATES if c["position"] == pos]
+            if pos_cands:
+                # 15% chance to simulate ABSTAIN, 85% candidate
+                if random.random() < 0.15:
+                    choices[pos] = "ABSTAIN"
+                else:
+                    choices[pos] = random.choice(pos_cands)
+        VOTE_QUEUE.append(
+            {
+                "student_no": f"SIM-{random.randint(1000, 9999)}",
+                "department": "COMPUTER ENGINEERING",
+                "year_level": yr,
+                "choices": choices,
+                "timestamp": datetime.now().strftime("%H:%M:%S"),
+            }
+        )
+    process_vote_queue()
+    return jsonify(get_stats())
+
+
+@app.route("/api/reset", methods=["POST"])
+def reset():
+    if not is_admin():
+        return jsonify({"error": "Unauthorized"}), 403
+    global PROCESSED_QUEUE_COUNT
+    VOTED_STUDENT_IDS.clear()
+    VOTE_QUEUE.clear()
+    PROCESSED_QUEUE_COUNT = 0
+    for k in list(TALLY_MAP.keys()):
+        TALLY_MAP[k] = 0
+    RECEIPTS_MAP.clear()
+    for dept in ELECTION_DATA["departments"].values():
+        dept["voted"] = 0
+    for slot in ELECTION_DATA["hourly_flow"]:
+        ELECTION_DATA["hourly_flow"][slot] = 0
+    return jsonify(get_stats())
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
