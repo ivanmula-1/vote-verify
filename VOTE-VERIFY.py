@@ -6,10 +6,16 @@ import os
 import random
 import threading
 import urllib.request
+import uuid
 
 from flask import Flask, jsonify, redirect, render_template_string, request, session, url_for
+from werkzeug.utils import secure_filename
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "images")
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
+
 app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"))
 app.secret_key = "vote_verify_secret_key"
 
@@ -143,6 +149,22 @@ def make_initials(name):
     return name[:2].upper() if name else "CA"
 
 
+def allowed_file(filename):
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def save_uploaded_photo(file_storage):
+    """Saves an uploaded candidate picture to static/images/ and returns its URL path."""
+    if not file_storage or not file_storage.filename:
+        return ""
+    if allowed_file(file_storage.filename):
+        ext = file_storage.filename.rsplit(".", 1)[1].lower()
+        filename = secure_filename(f"cand_{uuid.uuid4().hex[:10]}.{ext}")
+        file_storage.save(os.path.join(UPLOAD_FOLDER, filename))
+        return f"/static/images/{filename}"
+    return ""
+
+
 def is_admin():
     """Returns True only for the owner (admin login) or explicitly granted admins."""
     if session.get("is_admin"):
@@ -248,9 +270,9 @@ def process_vote_queue():
                 TALLY_MAP[key] = TALLY_MAP.get(key, 0) + 1
             else:
                 TALLY_MAP[candidate_name] = TALLY_MAP.get(candidate_name, 0) + 1
-        dept_key = vote["department"]
-        if dept_key in ELECTION_DATA["departments"]:
-            dept = ELECTION_DATA["departments"][dept_key]
+        year_key = vote.get("year_level", vote.get("department"))
+        if year_key in ELECTION_DATA["departments"]:
+            dept = ELECTION_DATA["departments"][year_key]
             if dept["voted"] < dept["registered"]:
                 dept["voted"] += 1
         ELECTION_DATA["hourly_flow"]["6:00 PM"] += 1
@@ -536,7 +558,8 @@ def register():
         student_no = request.form.get("student_no", "").strip().upper()
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip()
-        department = request.form.get("department")
+        department = request.form.get("department", "COMPUTER ENGINEERING").strip() or "COMPUTER ENGINEERING"
+        year_level = request.form.get("year_level", "1st Year").strip()
         section = request.form.get("section", "").strip()
         pin = request.form.get("pin", "").strip()
 
@@ -550,6 +573,7 @@ def register():
                 "full_name": full_name,
                 "email": email,
                 "department": department,
+                "year_level": year_level,
                 "section": section,
                 "pin": pin,
                 "registered_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -578,10 +602,16 @@ def register():
           <label class="text-xs font-bold">Email Address (for approval notification)</label>
           <input type="email" name="email" required placeholder="student@example.com" class="w-full border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
         </div>
+        <div>
+          <label class="text-xs font-bold">Department</label>
+          <select name="department" required class="w-full border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec] font-semibold">
+            <option value="COMPUTER ENGINEERING" selected>COMPUTER ENGINEERING</option>
+          </select>
+        </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="text-xs font-bold">College Department</label>
-            <select name="department" class="w-full border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
+            <label class="text-xs font-bold">Year Level</label>
+            <select name="year_level" class="w-full border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
               <option value="1st Year">1st Year</option>
               <option value="2nd Year">2nd Year</option>
               <option value="3rd Year">3rd Year</option>
@@ -590,7 +620,7 @@ def register():
           </div>
           <div>
             <label class="text-xs font-bold">Year &amp; Section</label>
-            <input name="section" required placeholder="e.g. 1-1" class="w-full border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
+            <input name="section" required placeholder="e.g. 2-2" class="w-full border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
           </div>
         </div>
         <div>
@@ -627,8 +657,9 @@ def login():
                 "student_no": voter["student_no"],
                 "full_name": voter["full_name"],
                 "email": voter["email"],
-                "department": voter["department"],
-                "section": voter["section"],
+                "department": voter.get("department", "COMPUTER ENGINEERING"),
+                "year_level": voter.get("year_level", "1st Year"),
+                "section": voter.get("section", ""),
             }
             return redirect(url_for("ballot"))
     html = """
@@ -833,7 +864,9 @@ def ballot():
         VOTE_QUEUE.append(
             {
                 "student_no": user["student_no"],
-                "department": user["department"],
+                "department": user.get("department", "COMPUTER ENGINEERING"),
+                "year_level": user.get("year_level", "1st Year"),
+                "section": user.get("section", ""),
                 "choices": choices,
                 "timestamp": timestamp,
             }
@@ -844,7 +877,9 @@ def ballot():
         RECEIPTS_MAP[receipt_code] = {
             "code": receipt_code,
             "student_no": user["student_no"],
-            "department": user["department"],
+            "department": user.get("department", "COMPUTER ENGINEERING"),
+            "year_level": user.get("year_level", ""),
+            "section": user.get("section", ""),
             "choices": choices,
             "timestamp": timestamp,
         }
@@ -856,7 +891,7 @@ def ballot():
       <div class="flex flex-wrap justify-between items-center gap-3 pb-4 border-b border-gray-200 mb-6">
         <div>
           <h2 class="text-2xl font-extrabold text-[#102d54]">Official Digital Ballot</h2>
-          <p class="text-xs text-gray-500">Voter: {{ user.full_name }} ({{ user.student_no }} • {{ user.department }})</p>
+          <p class="text-xs text-gray-500">Voter: {{ user.full_name }} ({{ user.student_no }} • {{ user.department }} • {{ user.section }})</p>
         </div>
         <span class="px-3 py-1 rounded-full bg-[#fdf8ec] border border-[#e3d9c3] text-xs font-bold text-[#801b12]">SY 2026–2027</span>
       </div>
@@ -932,6 +967,7 @@ def receipt():
             <div class="flex flex-wrap justify-center gap-4 mt-3 text-xs text-gray-600">
               <span>Student No: <strong class="text-[#102d54]">{{ data.student_no }}</strong></span>
               <span>Department: <strong class="text-[#102d54]">{{ data.department }}</strong></span>
+              <span>Year &amp; Section: <strong class="text-[#102d54]">{{ data.section }}</strong></span>
             </div>
           </div>
 
@@ -1009,6 +1045,7 @@ def admin():
             position = request.form.get("position", "President")
             category = request.form.get("category", "Executive")
             platform = request.form.get("platform", "").strip()
+            photo_url = save_uploaded_photo(request.files.get("photo"))
             if name:
                 new_id = max([c["id"] for c in CANDIDATES], default=0) + 1
                 CANDIDATES.append(
@@ -1018,7 +1055,7 @@ def admin():
                         "position": position,
                         "category": category,
                         "initials": make_initials(name),
-                        "photo": "",
+                        "photo": photo_url,
                         "platform": platform or "Committed to transparent and student-centered leadership.",
                     }
                 )
@@ -1035,6 +1072,9 @@ def admin():
                     c["category"] = request.form.get("category", c["category"])
                     c["initials"] = make_initials(new_name)
                     c["platform"] = request.form.get("platform", c["platform"]).strip()
+                    new_photo = save_uploaded_photo(request.files.get("photo"))
+                    if new_photo:
+                        c["photo"] = new_photo
                     if old_name != new_name:
                         TALLY_MAP[new_name] = TALLY_MAP.pop(old_name, 0)
                     message = f"Updated candidate: {new_name}"
@@ -1105,7 +1145,7 @@ def admin():
             <div class="flex flex-wrap items-center justify-between gap-3 bg-[#fdf8ec] p-4 rounded-xl border border-[#e3d9c3]">
               <div>
                 <p class="font-bold text-sm text-[#102d54]">{{ v.full_name }} <span class="text-xs font-mono text-[#801b12]">({{ sno }})</span></p>
-                <p class="text-xs text-gray-600">{{ v.email }} • {{ v.department }} ({{ v.section }})</p>
+                <p class="text-xs text-gray-600">{{ v.email }} • {{ v.department }} • {{ v.year_level }} ({{ v.section }})</p>
               </div>
               <div class="flex gap-2">
                 <form method="POST">
@@ -1150,10 +1190,10 @@ def admin():
         </div>
       </div>
 
-      <!-- Add New Candidate Form -->
+      <!-- Add New Candidate Form (with Insert Pic) -->
       <div class="glass-card p-6 rounded-2xl">
         <h2 class="text-lg font-extrabold text-[#102d54] mb-4">+ Add New Candidate</h2>
-        <form method="POST" class="grid md:grid-cols-4 gap-3">
+        <form method="POST" enctype="multipart/form-data" class="grid md:grid-cols-4 gap-3">
           <input type="hidden" name="action" value="add">
           <input name="name" required placeholder="Full Name" class="border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
           <select name="position" class="border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
@@ -1167,7 +1207,11 @@ def admin():
             <option value="Representatives">Representatives</option>
           </select>
           <button type="submit" class="bg-[#ff643c] hover:bg-[#ea522c] text-white font-bold rounded-xl text-sm shadow transition">Add Candidate</button>
-          <input name="platform" placeholder="Platform / Short Description" class="md:col-span-4 border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
+          <input name="platform" placeholder="Platform / Short Description" class="md:col-span-2 border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
+          <label class="md:col-span-2 flex items-center gap-2 border border-dashed border-[#ff643c] rounded-xl px-3 py-2 bg-[#fdf8ec] cursor-pointer text-xs font-bold text-[#801b12]">
+            <span>📷 Insert Pic:</span>
+            <input type="file" name="photo" accept="image/*" class="text-xs font-normal text-gray-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#ff643c] file:text-white file:text-xs file:font-bold file:cursor-pointer">
+          </label>
         </form>
       </div>
 
@@ -1176,7 +1220,7 @@ def admin():
         <h2 class="text-lg font-extrabold text-[#102d54] mb-4">Edit or Remove Candidates</h2>
         <div class="space-y-4">
           {% for c in candidates %}
-          <form method="POST" class="grid md:grid-cols-12 gap-2 items-center bg-[#fdf8ec] p-4 rounded-xl border border-[#e3d9c3]">
+          <form method="POST" enctype="multipart/form-data" class="grid md:grid-cols-12 gap-2 items-center bg-[#fdf8ec] p-4 rounded-xl border border-[#e3d9c3]">
             <input type="hidden" name="id" value="{{ c.id }}">
             <input name="name" value="{{ c.name }}" class="md:col-span-3 border border-[#e3d9c3] rounded-lg p-2 text-sm bg-white font-semibold">
             <select name="position" class="md:col-span-3 border border-[#e3d9c3] rounded-lg p-2 text-sm bg-white">
@@ -1193,7 +1237,11 @@ def admin():
               <button type="submit" name="action" value="edit" class="bg-[#102d54] hover:bg-[#193f73] text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">Save</button>
               <button type="submit" name="action" value="delete" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">Delete</button>
             </div>
-            <input name="platform" value="{{ c.platform }}" class="md:col-span-12 border border-[#e3d9c3] rounded-lg p-2 text-xs bg-white mt-1">
+            <input name="platform" value="{{ c.platform }}" class="md:col-span-8 border border-[#e3d9c3] rounded-lg p-2 text-xs bg-white mt-1">
+            <label class="md:col-span-4 flex items-center gap-2 border border-dashed border-[#e3d9c3] rounded-lg px-2.5 py-1.5 bg-white mt-1 text-[11px] font-bold text-[#801b12] cursor-pointer">
+              <span>📷</span>
+              <input type="file" name="photo" accept="image/*" class="text-[11px] font-normal text-gray-500 w-full file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:bg-orange-100 file:text-[#801b12] file:text-[10px] file:font-bold">
+            </label>
           </form>
           {% endfor %}
         </div>
@@ -1298,7 +1346,7 @@ def dashboard():
     </div>
 
     <div class="glass-card p-6 rounded-2xl mb-6">
-      <h3 class="font-bold mb-4">Voter Turnout by College Department</h3>
+      <h3 class="font-bold mb-4">Voter Turnout by Year Level</h3>
       <div class="grid md:grid-cols-2 gap-4">
         {% for dept, d in departments.items() %}
           {% set pct = ((d.voted / d.registered) * 100)|round|int %}
@@ -1320,7 +1368,7 @@ def dashboard():
         <canvas id="lineChart"></canvas>
       </div>
       <div class="glass-card p-6 rounded-2xl">
-        <h3 class="font-bold mb-2">Voter Share by College Department</h3>
+        <h3 class="font-bold mb-2">Voter Share by Year Level</h3>
         <canvas id="donutChart"></canvas>
       </div>
     </div>
@@ -1341,77 +1389,4 @@ def dashboard():
       const deptVotes = [{% for d in departments.values() %}{{ d.voted }},{% endfor %}];
       const totalVotes = deptVotes.reduce((a, b) => a + b, 0);
       new Chart(document.getElementById('donutChart'), {
-        type: 'doughnut',
-        data: {
-          labels: totalVotes === 0 ? ['No votes yet'] : {{ departments.keys()|list|tojson }},
-          datasets: [{
-            data: totalVotes === 0 ? [1] : deptVotes,
-            backgroundColor: totalVotes === 0 ? ['#efe8d8'] : ['#ff643c', '#f5ebd6', '#102d54', '#801b12']
-          }]
-        }
-      });
-    </script>
-    """
-    return render_page(
-        html,
-        stats=get_stats(),
-        leaders=leaders,
-        departments=ELECTION_DATA["departments"],
-        hourly_flow=ELECTION_DATA["hourly_flow"],
-        set_count=len(VOTED_STUDENT_IDS),
-        processed_count=PROCESSED_QUEUE_COUNT,
-        pending_count=len(VOTE_QUEUE),
-        tally_count=len(TALLY_MAP),
-        receipt_count=len(RECEIPTS_MAP),
-    )
-
-
-@app.route("/api/simulate", methods=["POST"])
-def simulate():
-    if not is_admin():
-        return jsonify({"error": "Unauthorized"}), 403
-    dept_keys = list(ELECTION_DATA["departments"].keys())
-    for _ in range(25):
-        dept = random.choice(dept_keys)
-        choices = {}
-        for pos in POSITION_ORDER:
-            pos_cands = [c["name"] for c in CANDIDATES if c["position"] == pos]
-            if pos_cands:
-                # 15% chance to simulate ABSTAIN, 85% candidate
-                if random.random() < 0.15:
-                    choices[pos] = "ABSTAIN"
-                else:
-                    choices[pos] = random.choice(pos_cands)
-        VOTE_QUEUE.append(
-            {
-                "student_no": f"SIM-{random.randint(1000, 9999)}",
-                "department": dept,
-                "choices": choices,
-                "timestamp": datetime.now().strftime("%H:%M:%S"),
-            }
-        )
-    process_vote_queue()
-    return jsonify(get_stats())
-
-
-@app.route("/api/reset", methods=["POST"])
-def reset():
-    if not is_admin():
-        return jsonify({"error": "Unauthorized"}), 403
-    global PROCESSED_QUEUE_COUNT
-    VOTED_STUDENT_IDS.clear()
-    VOTE_QUEUE.clear()
-    PROCESSED_QUEUE_COUNT = 0
-    for k in list(TALLY_MAP.keys()):
-        TALLY_MAP[k] = 0
-    RECEIPTS_MAP.clear()
-    for dept in ELECTION_DATA["departments"].values():
-        dept["voted"] = 0
-    for slot in ELECTION_DATA["hourly_flow"]:
-        ELECTION_DATA["hourly_flow"][slot] = 0
-    return jsonify(get_stats())
-
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
+        type: '
