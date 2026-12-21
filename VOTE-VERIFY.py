@@ -205,13 +205,49 @@ def get_stats():
     }
 
 
+def get_leading_per_position():
+    """Returns leading candidate info (with photo & percentage) for each position."""
+    results = []
+    for pos in POSITION_ORDER:
+        pos_cands = [c for c in CANDIDATES if c["position"] == pos]
+        if not pos_cands:
+            continue
+        abstain_key = f"ABSTAIN::{pos}"
+        abstain_votes = TALLY_MAP.get(abstain_key, 0)
+        cand_votes = [(c, TALLY_MAP.get(c["name"], 0)) for c in pos_cands]
+        total_pos_votes = sum(v for _, v in cand_votes) + abstain_votes
+
+        # Find leading candidate among actual candidates
+        leader_cand, leader_votes = max(cand_votes, key=lambda item: item[1])
+        pct = round((leader_votes / total_pos_votes) * 100, 1) if total_pos_votes > 0 else 0.0
+        abstain_pct = round((abstain_votes / total_pos_votes) * 100, 1) if total_pos_votes > 0 else 0.0
+
+        results.append({
+            "position": pos,
+            "name": leader_cand["name"],
+            "initials": leader_cand["initials"],
+            "photo": leader_cand.get("photo", ""),
+            "category": leader_cand.get("category", ""),
+            "votes": leader_votes,
+            "total_votes": total_pos_votes,
+            "pct": pct,
+            "abstain_votes": abstain_votes,
+            "abstain_pct": abstain_pct,
+        })
+    return results
+
+
 def process_vote_queue():
     """Dequeues ballots in FIFO order and updates the Hash Map tally and counters."""
     global PROCESSED_QUEUE_COUNT
     while VOTE_QUEUE:
         vote = VOTE_QUEUE.popleft()
-        for candidate_name in vote["choices"].values():
-            TALLY_MAP[candidate_name] = TALLY_MAP.get(candidate_name, 0) + 1
+        for pos, candidate_name in vote["choices"].items():
+            if candidate_name == "ABSTAIN":
+                key = f"ABSTAIN::{pos}"
+                TALLY_MAP[key] = TALLY_MAP.get(key, 0) + 1
+            else:
+                TALLY_MAP[candidate_name] = TALLY_MAP.get(candidate_name, 0) + 1
         dept_key = vote["department"]
         if dept_key in ELECTION_DATA["departments"]:
             dept = ELECTION_DATA["departments"][dept_key]
@@ -850,6 +886,19 @@ def ballot():
                 </div>
               </label>
               {% endfor %}
+
+              <!-- ABSTAIN OPTION -->
+              <label class="flex items-center gap-3.5 p-4 border border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50/80 hover:border-[#102d54] hover:bg-gray-100 transition">
+                <input type="radio" name="{{ pos }}" value="ABSTAIN" required class="w-4 h-4 accent-[#102d54] shrink-0">
+                <div class="w-12 h-12 rounded-xl bg-gray-200 text-gray-600 flex items-center justify-center text-sm font-extrabold shrink-0">
+                  —
+                </div>
+                <div class="flex-1">
+                  <span class="font-bold text-gray-700">ABSTAIN</span>
+                  <span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">No Selection</span>
+                  <p class="text-xs text-gray-500 mt-0.5">Choose this option if you do not wish to vote for any candidate in this position.</p>
+                </div>
+              </label>
             </div>
           </div>
           {% endif %}
@@ -891,7 +940,7 @@ def receipt():
             {% for pos, cand in data.choices.items() %}
               <div class="flex justify-between">
                 <span class="text-gray-500">{{ pos }}:</span>
-                <strong class="text-[#102d54]">{{ cand }}</strong>
+                <strong class="{{ 'text-gray-500 italic' if cand == 'ABSTAIN' else 'text-[#102d54]' }}">{{ cand }}</strong>
               </div>
             {% endfor %}
           </div>
@@ -1173,6 +1222,7 @@ def admin():
 
 @app.route("/dashboard")
 def dashboard():
+    leaders = get_leading_per_position()
     html = """
     <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
       <div class="flex items-center gap-3">
@@ -1200,6 +1250,53 @@ def dashboard():
         <p class="text-3xl font-extrabold text-[#ff643c] mt-1">{{ stats.remaining }}</p>
       </div>
     </div>
+
+    <!-- LEADING CANDIDATES PER POSITION -->
+    <div class="glass-card p-6 rounded-2xl mb-6">
+      <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+        <div>
+          <h3 class="font-extrabold text-lg text-[#102d54]">🏆 Leading Candidates by Position</h3>
+          <p class="text-xs text-gray-500">Live Hash Map tally with photo and vote share percentage (including Abstain).</p>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-[11px] font-bold text-[#801b12]">Auto-Updated</span>
+      </div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for lead in leaders %}
+        <div class="bg-[#fdf8ec] border border-[#e3d9c3] rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center gap-3.5">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#ff643c] to-[#801b12] text-white flex items-center justify-center text-lg font-extrabold shadow-md overflow-hidden border-2 border-white shrink-0">
+              {% if lead.photo %}
+                <img src="{{ lead.photo }}" alt="{{ lead.name }}" class="w-full h-full object-cover object-top"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="hidden w-full h-full items-center justify-center">{{ lead.initials }}</span>
+              {% else %}
+                <span>{{ lead.initials }}</span>
+              {% endif %}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#ff643c] truncate">{{ lead.position }}</p>
+              <p class="font-extrabold text-base text-[#102d54] truncate">{{ lead.name }}</p>
+              {% if lead.total_votes > 0 %}
+                <p class="text-xs font-bold text-emerald-700 mt-0.5">{{ lead.pct }}% <span class="text-gray-500 font-semibold">({{ lead.votes }} / {{ lead.total_votes }} votes)</span></p>
+              {% else %}
+                <p class="text-xs font-semibold text-gray-400 mt-0.5">No votes yet (0.0%)</p>
+              {% endif %}
+            </div>
+          </div>
+          <div>
+            <div class="w-full bg-orange-100 h-2 rounded-full overflow-hidden">
+              <div class="bg-gradient-to-r from-[#ff643c] to-[#801b12] h-2 rounded-full transition-all duration-500" style="width: {{ lead.pct }}%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] font-semibold text-gray-500 mt-1.5">
+              <span>Leader Share: {{ lead.pct }}%</span>
+              <span>Abstain: {{ lead.abstain_votes }} ({{ lead.abstain_pct }}%)</span>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
     <div class="glass-card p-6 rounded-2xl mb-6">
       <h3 class="font-bold mb-4">Voter Turnout by College Department</h3>
       <div class="grid md:grid-cols-2 gap-4">
@@ -1258,6 +1355,7 @@ def dashboard():
     return render_page(
         html,
         stats=get_stats(),
+        leaders=leaders,
         departments=ELECTION_DATA["departments"],
         hourly_flow=ELECTION_DATA["hourly_flow"],
         set_count=len(VOTED_STUDENT_IDS),
@@ -1279,7 +1377,11 @@ def simulate():
         for pos in POSITION_ORDER:
             pos_cands = [c["name"] for c in CANDIDATES if c["position"] == pos]
             if pos_cands:
-                choices[pos] = random.choice(pos_cands)
+                # 15% chance to simulate ABSTAIN, 85% candidate
+                if random.random() < 0.15:
+                    choices[pos] = "ABSTAIN"
+                else:
+                    choices[pos] = random.choice(pos_cands)
         VOTE_QUEUE.append(
             {
                 "student_no": f"SIM-{random.randint(1000, 9999)}",
@@ -1300,7 +1402,7 @@ def reset():
     VOTED_STUDENT_IDS.clear()
     VOTE_QUEUE.clear()
     PROCESSED_QUEUE_COUNT = 0
-    for k in TALLY_MAP:
+    for k in list(TALLY_MAP.keys()):
         TALLY_MAP[k] = 0
     RECEIPTS_MAP.clear()
     for dept in ELECTION_DATA["departments"].values():
