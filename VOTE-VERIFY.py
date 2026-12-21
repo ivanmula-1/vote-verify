@@ -80,12 +80,19 @@ POSITION_ORDER = [
     "Year Level Representative",
 ]
 
+PARTYLIST_OPTIONS = [
+    "LAWIG PARTY",
+    "SELFIE PARTY",
+    "INDEPENDENT",
+]
+
 CANDIDATES = [
     {
         "id": 1,
         "name": "Ivan Mula",
         "position": "President",
         "category": "Executive",
+        "partylist": "LAWIG PARTY",
         "initials": "IM",
         "photo": "/static/images/ivan.png",
         "platform": "Modernizing digital student services, prioritizing tech-driven academic support, and upholding full financial transparency.",
@@ -95,6 +102,7 @@ CANDIDATES = [
         "name": "JB Boncay",
         "position": "Executive Vice President",
         "category": "Executive",
+        "partylist": "LAWIG PARTY",
         "initials": "JB",
         "photo": "/static/images/jb.jpg",
         "platform": "Advancing transparent project budgeting, accessible academic review sessions, and faster student-concern resolution.",
@@ -104,6 +112,7 @@ CANDIDATES = [
         "name": "Julia Bagares",
         "position": "Secretary",
         "category": "Secretariat",
+        "partylist": "LAWIG PARTY",
         "initials": "JB",
         "photo": "/static/images/julia.jpg",
         "platform": "Streamlining documentation, centralizing announcements, and building open feedback channels for every year level.",
@@ -113,6 +122,7 @@ CANDIDATES = [
         "name": "Abegail Fernandez",
         "position": "Treasurer",
         "category": "Executive",
+        "partylist": "SELFIE PARTY",
         "initials": "AF",
         "photo": "/static/images/abegail.jpg",
         "platform": "Empowering student leadership, expanding career and industry workshops, and fostering stronger batch-to-batch collaboration.",
@@ -122,6 +132,7 @@ CANDIDATES = [
         "name": "Ycea Gallardo",
         "position": "Auditor",
         "category": "Executive",
+        "partylist": "SELFIE PARTY",
         "initials": "YG",
         "photo": "/static/images/ycea.jpg",
         "platform": "Strengthening inter-committee coordination, expanding student outreach programs, and promoting inclusive organization events.",
@@ -131,6 +142,7 @@ CANDIDATES = [
         "name": "Daniele Llaneza",
         "position": "Year Level Representative",
         "category": "Representatives",
+        "partylist": "SELFIE PARTY",
         "initials": "DL",
         "photo": "/static/images/daniele.jpg",
         "platform": "Championing fair representation, responsive student welfare programs, and accountable governance across all committees.",
@@ -247,6 +259,7 @@ def get_leading_per_position():
         results.append({
             "position": pos,
             "name": leader_cand["name"],
+            "partylist": leader_cand.get("partylist", "INDEPENDENT"),
             "initials": leader_cand["initials"],
             "photo": leader_cand.get("photo", ""),
             "category": leader_cand.get("category", ""),
@@ -476,7 +489,7 @@ def home():
     html = """
     <div class="text-center py-10">
       <span class="bg-[#ffb39c]/90 text-[#801b12] text-xs font-extrabold px-4 py-1.5 rounded-full shadow-sm">
-- SY 2026–2027 General Elections • Interactive Prototype
+        SY 2026–2027 General Elections • Interactive Prototype
       </span>
       <h1 class="text-4xl md:text-6xl font-extrabold mt-5 tracking-tight">
         Transparent, Simple, Secure <span class="text-[#801b12]">Digital Voting</span>
@@ -703,55 +716,82 @@ def login():
 
 @app.route("/candidates")
 def candidates():
+    # Group candidates by partylist preserving PARTYLIST_OPTIONS order
+    grouped = {}
+    for p in PARTYLIST_OPTIONS:
+        grouped[p] = []
+    for c in CANDIDATES:
+        party = c.get("partylist", "INDEPENDENT").strip().upper() or "INDEPENDENT"
+        grouped.setdefault(party, []).append(c)
+    # Remove empty partylist sections
+    grouped = {p: cands for p, cands in grouped.items() if cands}
+
     html = """
-    <div class="text-center mb-8">
+    <div class="text-center mb-10">
       <span class="bg-[#ffb39c]/90 text-[#801b12] text-xs font-extrabold px-3.5 py-1 rounded-full">
-- SY 2026–2027 • Swipe to browse &amp; click any card for full details
+        SY 2026–2027 • Swipe each partylist row &amp; click any card for full details
       </span>
       <h1 class="text-3xl md:text-4xl font-extrabold text-[#102d54] mt-3">Official List of Candidates</h1>
     </div>
 
-    <div class="relative">
-      <button onclick="scrollCarousel(-1)" aria-label="Previous"
-        class="hidden md:flex absolute -left-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full glass-card text-[#801b12] items-center justify-center font-bold hover:bg-[#ff643c] hover:text-white transition">
-        ←
-      </button>
-      <button onclick="scrollCarousel(1)" aria-label="Next"
-        class="hidden md:flex absolute -right-4 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full glass-card text-[#801b12] items-center justify-center font-bold hover:bg-[#ff643c] hover:text-white transition">
-        →
-      </button>
-
-      <div id="candidates-carousel"
-           class="flex gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar px-4 py-8">
-        {% for c in candidates %}
-        <div onclick="openCandidateModal(this)"
-             data-name="{{ c.name }}"
-             data-position="{{ c.position }}"
-             data-category="{{ c.category }}"
-             data-initials="{{ c.initials }}"
-             data-photo="{{ c.photo or '' }}"
-             data-platform="{{ c.platform }}"
-             class="candidate-card snap-center shrink-0 w-[82vw] max-w-[288px] sm:w-72 glass-card rounded-3xl p-6 cursor-pointer flex flex-col justify-between text-center">
-          <div>
-            <div class="w-24 h-24 mx-auto rounded-2xl bg-gradient-to-br from-[#ff643c] to-[#801b12] text-white flex items-center justify-center text-2xl font-extrabold shadow-md overflow-hidden border-2 border-white">
-              {% if c.photo %}
-                <img src="{{ c.photo }}" alt="{{ c.name }}" class="w-full h-full object-cover object-top"
-                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                <span class="hidden w-full h-full items-center justify-center">{{ c.initials }}</span>
-              {% else %}
-                <span>{{ c.initials }}</span>
-              {% endif %}
-            </div>
-            <h3 class="text-xl font-extrabold text-[#102d54] mt-4">{{ c.name }}</h3>
-            <p class="text-xs font-bold text-[#ff643c] uppercase tracking-wider mt-1">{{ c.position }}</p>
-            <p class="text-xs text-gray-500 mt-3 line-clamp-2">{{ c.platform }}</p>
+    <div class="space-y-12">
+      {% for party_name, party_cands in grouped_candidates.items() %}
+      <section class="relative">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 mb-2">
+          <div class="flex items-center gap-3">
+            <span class="px-4 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider shadow-sm
+              {{ 'bg-gradient-to-r from-[#ff643c] to-[#801b12] text-white' if party_name == 'LAWIG PARTY'
+                 else ('bg-gradient-to-r from-[#102d54] to-[#1e4b85] text-white' if party_name == 'SELFIE PARTY'
+                 else 'bg-gray-200 text-[#102d54]') }}">
+              {{ party_name }}
+            </span>
+            <span class="text-xs font-semibold text-gray-500">{{ party_cands|length }} Candidate{{ 's' if party_cands|length != 1 else '' }}</span>
           </div>
-          <span class="mt-5 inline-block text-xs font-bold text-[#801b12] border-t border-gray-100 pt-3">
-            Tap for full details →
-          </span>
         </div>
-        {% endfor %}
-      </div>
+
+        <button onclick="scrollCarousel('carousel-{{ loop.index }}', -1)" aria-label="Previous"
+          class="hidden md:flex absolute -left-4 top-[56%] -translate-y-1/2 z-20 w-11 h-11 rounded-full glass-card text-[#801b12] items-center justify-center font-bold hover:bg-[#ff643c] hover:text-white transition">
+          ←
+        </button>
+        <button onclick="scrollCarousel('carousel-{{ loop.index }}', 1)" aria-label="Next"
+          class="hidden md:flex absolute -right-4 top-[56%] -translate-y-1/2 z-20 w-11 h-11 rounded-full glass-card text-[#801b12] items-center justify-center font-bold hover:bg-[#ff643c] hover:text-white transition">
+          →
+        </button>
+
+        <div id="carousel-{{ loop.index }}"
+             class="flex gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar px-4 py-6">
+          {% for c in party_cands %}
+          <div onclick="openCandidateModal(this)"
+               data-name="{{ c.name }}"
+               data-position="{{ c.position }}"
+               data-category="{{ c.category }}"
+               data-partylist="{{ c.partylist or 'INDEPENDENT' }}"
+               data-initials="{{ c.initials }}"
+               data-photo="{{ c.photo or '' }}"
+               data-platform="{{ c.platform }}"
+               class="candidate-card snap-center shrink-0 w-[82vw] max-w-[288px] sm:w-72 glass-card rounded-3xl p-6 cursor-pointer flex flex-col justify-between text-center">
+            <div>
+              <div class="w-24 h-24 mx-auto rounded-2xl bg-gradient-to-br from-[#ff643c] to-[#801b12] text-white flex items-center justify-center text-2xl font-extrabold shadow-md overflow-hidden border-2 border-white">
+                {% if c.photo %}
+                  <img src="{{ c.photo }}" alt="{{ c.name }}" class="w-full h-full object-cover object-top"
+                       onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                  <span class="hidden w-full h-full items-center justify-center">{{ c.initials }}</span>
+                {% else %}
+                  <span>{{ c.initials }}</span>
+                {% endif %}
+              </div>
+              <h3 class="text-xl font-extrabold text-[#102d54] mt-4">{{ c.name }}</h3>
+              <p class="text-xs font-bold text-[#ff643c] uppercase tracking-wider mt-1">{{ c.position }}</p>
+              <p class="text-xs text-gray-500 mt-3 line-clamp-2">{{ c.platform }}</p>
+            </div>
+            <span class="mt-5 inline-block text-xs font-bold text-[#801b12] border-t border-gray-100 pt-3">
+              Tap for full details →
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
     </div>
 
     <!-- Modal for Full Candidate Details -->
@@ -767,7 +807,10 @@ def candidates():
           <div>
             <h2 id="m-name" class="text-2xl font-extrabold text-[#102d54]"></h2>
             <p id="m-position" class="text-xs font-bold text-[#ff643c] uppercase tracking-wider"></p>
-            <span id="m-category" class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-orange-50 text-[#801b12] text-[10px] font-bold"></span>
+            <div class="flex flex-wrap gap-1.5 mt-1">
+              <span id="m-partylist" class="inline-block px-2.5 py-0.5 rounded-full bg-[#102d54] text-white text-[10px] font-bold"></span>
+              <span id="m-category" class="inline-block px-2.5 py-0.5 rounded-full bg-orange-50 text-[#801b12] text-[10px] font-bold"></span>
+            </div>
           </div>
         </div>
         <div class="mt-6 bg-[#fdf8ec] border border-[#e3d9c3] p-4 rounded-2xl">
@@ -781,9 +824,9 @@ def candidates():
     </div>
 
     <script>
-      function scrollCarousel(direction) {
-        const el = document.getElementById('candidates-carousel');
-        el.scrollBy({ left: direction * 308, behavior: 'smooth' });
+      function scrollCarousel(id, direction) {
+        const el = document.getElementById(id);
+        if (el) el.scrollBy({ left: direction * 308, behavior: 'smooth' });
       }
       function openCandidateModal(card) {
         const photoUrl = card.dataset.photo;
@@ -801,6 +844,7 @@ def candidates():
         }
         document.getElementById('m-name').textContent = card.dataset.name;
         document.getElementById('m-position').textContent = card.dataset.position;
+        document.getElementById('m-partylist').textContent = card.dataset.partylist;
         document.getElementById('m-category').textContent = card.dataset.category + ' Slate';
         document.getElementById('m-platform').textContent = card.dataset.platform;
         const modal = document.getElementById('cand-modal');
@@ -814,7 +858,7 @@ def candidates():
       }
     </script>
     """
-    return render_page(html, candidates=CANDIDATES)
+    return render_page(html, grouped_candidates=grouped)
 
 
 @app.route("/ballot", methods=["GET", "POST"])
@@ -916,7 +960,8 @@ def ballot():
                 </div>
                 <div class="flex-1">
                   <span class="font-bold text-[#102d54]">{{ c.name }}</span>
-                  <span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-[#801b12]">{{ c.category }}</span>
+                  <span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#102d54] text-white">{{ c.partylist or 'INDEPENDENT' }}</span>
+                  <span class="ml-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-[#801b12]">{{ c.category }}</span>
                   <p class="text-xs text-gray-500 mt-0.5">{{ c.platform }}</p>
                 </div>
               </label>
@@ -1044,6 +1089,7 @@ def admin():
             name = request.form.get("name", "").strip()
             position = request.form.get("position", "President")
             category = request.form.get("category", "Executive")
+            partylist = request.form.get("partylist", "LAWIG PARTY").strip().upper() or "INDEPENDENT"
             platform = request.form.get("platform", "").strip()
             photo_url = save_uploaded_photo(request.files.get("photo"))
             if name:
@@ -1054,13 +1100,14 @@ def admin():
                         "name": name,
                         "position": position,
                         "category": category,
+                        "partylist": partylist,
                         "initials": make_initials(name),
                         "photo": photo_url,
                         "platform": platform or "Committed to transparent and student-centered leadership.",
                     }
                 )
                 TALLY_MAP[name] = TALLY_MAP.get(name, 0)
-                message = f"Added candidate: {name} ({position})"
+                message = f"Added candidate: {name} ({position} • {partylist})"
         elif action == "edit":
             cid = int(request.form.get("id", 0))
             for c in CANDIDATES:
@@ -1070,6 +1117,7 @@ def admin():
                     c["name"] = new_name
                     c["position"] = request.form.get("position", c["position"])
                     c["category"] = request.form.get("category", c["category"])
+                    c["partylist"] = request.form.get("partylist", c.get("partylist", "LAWIG PARTY")).strip().upper() or "INDEPENDENT"
                     c["initials"] = make_initials(new_name)
                     c["platform"] = request.form.get("platform", c["platform"]).strip()
                     new_photo = save_uploaded_photo(request.files.get("photo"))
@@ -1190,12 +1238,17 @@ def admin():
         </div>
       </div>
 
-      <!-- Add New Candidate Form (with Insert Pic) -->
+      <!-- Add New Candidate Form (with Partylist & Insert Pic) -->
       <div class="glass-card p-6 rounded-2xl">
         <h2 class="text-lg font-extrabold text-[#102d54] mb-4">+ Add New Candidate</h2>
-        <form method="POST" enctype="multipart/form-data" class="grid md:grid-cols-4 gap-3">
+        <form method="POST" enctype="multipart/form-data" class="grid md:grid-cols-5 gap-3">
           <input type="hidden" name="action" value="add">
           <input name="name" required placeholder="Full Name" class="border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
+          <select name="partylist" class="border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec] font-semibold">
+            {% for pl in partylists %}
+              <option value="{{ pl }}">{{ pl }}</option>
+            {% endfor %}
+          </select>
           <select name="position" class="border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
             {% for p in positions %}
               <option value="{{ p }}">{{ p }}</option>
@@ -1207,7 +1260,7 @@ def admin():
             <option value="Representatives">Representatives</option>
           </select>
           <button type="submit" class="bg-[#ff643c] hover:bg-[#ea522c] text-white font-bold rounded-xl text-sm shadow transition">Add Candidate</button>
-          <input name="platform" placeholder="Platform / Short Description" class="md:col-span-2 border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
+          <input name="platform" placeholder="Platform / Short Description" class="md:col-span-3 border border-[#e3d9c3] rounded-xl p-2.5 text-sm bg-[#fdf8ec]">
           <label class="md:col-span-2 flex items-center gap-2 border border-dashed border-[#ff643c] rounded-xl px-3 py-2 bg-[#fdf8ec] cursor-pointer text-xs font-bold text-[#801b12]">
             <span>📷 Insert Pic:</span>
             <input type="file" name="photo" accept="image/*" class="text-xs font-normal text-gray-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#ff643c] file:text-white file:text-xs file:font-bold file:cursor-pointer">
@@ -1223,17 +1276,22 @@ def admin():
           <form method="POST" enctype="multipart/form-data" class="grid md:grid-cols-12 gap-2 items-center bg-[#fdf8ec] p-4 rounded-xl border border-[#e3d9c3]">
             <input type="hidden" name="id" value="{{ c.id }}">
             <input name="name" value="{{ c.name }}" class="md:col-span-3 border border-[#e3d9c3] rounded-lg p-2 text-sm bg-white font-semibold">
-            <select name="position" class="md:col-span-3 border border-[#e3d9c3] rounded-lg p-2 text-sm bg-white">
+            <select name="partylist" class="md:col-span-2 border border-[#e3d9c3] rounded-lg p-2 text-xs bg-white font-bold text-[#102d54]">
+              {% for pl in partylists %}
+                <option value="{{ pl }}" {{ 'selected' if c.get('partylist', 'INDEPENDENT') == pl else '' }}>{{ pl }}</option>
+              {% endfor %}
+            </select>
+            <select name="position" class="md:col-span-2 border border-[#e3d9c3] rounded-lg p-2 text-xs bg-white">
               {% for p in positions %}
                 <option value="{{ p }}" {{ 'selected' if c.position == p else '' }}>{{ p }}</option>
               {% endfor %}
             </select>
-            <select name="category" class="md:col-span-2 border border-[#e3d9c3] rounded-lg p-2 text-sm bg-white">
+            <select name="category" class="md:col-span-2 border border-[#e3d9c3] rounded-lg p-2 text-xs bg-white">
               {% for cat in ['Executive', 'Secretariat', 'Representatives'] %}
                 <option value="{{ cat }}" {{ 'selected' if c.category == cat else '' }}>{{ cat }}</option>
               {% endfor %}
             </select>
-            <div class="md:col-span-4 flex gap-2 justify-end">
+            <div class="md:col-span-3 flex gap-2 justify-end">
               <button type="submit" name="action" value="edit" class="bg-[#102d54] hover:bg-[#193f73] text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">Save</button>
               <button type="submit" name="action" value="delete" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">Delete</button>
             </div>
@@ -1262,6 +1320,7 @@ def admin():
         html,
         candidates=CANDIDATES,
         positions=POSITION_ORDER,
+        partylists=PARTYLIST_OPTIONS,
         message=message,
         pending_voters=PENDING_VOTERS,
         authorized_admins=sorted(AUTHORIZED_ADMINS),
@@ -1324,6 +1383,7 @@ def dashboard():
             <div class="min-w-0 flex-1">
               <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#ff643c] truncate">{{ lead.position }}</p>
               <p class="font-extrabold text-base text-[#102d54] truncate">{{ lead.name }}</p>
+              <p class="text-[10px] font-bold text-[#801b12] truncate">{{ lead.partylist }}</p>
               {% if lead.total_votes > 0 %}
                 <p class="text-xs font-bold text-emerald-700 mt-0.5">{{ lead.pct }}% <span class="text-gray-500 font-semibold">({{ lead.votes }} / {{ lead.total_votes }} votes)</span></p>
               {% else %}
@@ -1363,13 +1423,17 @@ def dashboard():
       </div>
     </div>
     <div class="grid md:grid-cols-2 gap-6 mb-6">
-      <div class="bg-gradient-to-br from-[#5a0f0c] via-[#102d54] to-[#d9532f] text-white p-6 rounded-2xl shadow-xl">
-        <h3 class="font-bold mb-2">Hourly Turnout Flow</h3>
-        <canvas id="lineChart"></canvas>
+      <div class="bg-gradient-to-br from-[#5a0f0c] via-[#102d54] to-[#d9532f] text-white p-6 rounded-2xl shadow-xl flex flex-col">
+        <h3 class="font-bold mb-3">Hourly Turnout Flow</h3>
+        <div class="relative flex-1 min-h-[260px]">
+          <canvas id="lineChart"></canvas>
+        </div>
       </div>
-      <div class="glass-card p-6 rounded-2xl">
-        <h3 class="font-bold mb-2">Voter Share by Year Level</h3>
-        <canvas id="donutChart"></canvas>
+      <div class="glass-card p-6 rounded-2xl flex flex-col">
+        <h3 class="font-bold mb-3">Voter Share by Year Level</h3>
+        <div class="relative flex-1 min-h-[260px] max-h-[300px]">
+          <canvas id="donutChart"></canvas>
+        </div>
       </div>
     </div>
     <div class="glass-card p-5 rounded-2xl grid md:grid-cols-3 gap-4 text-xs">
@@ -1384,7 +1448,15 @@ def dashboard():
           labels: {{ hourly_flow.keys()|list|tojson }},
           datasets: [{ label: 'Votes', data: {{ hourly_flow.values()|list|tojson }}, borderColor: '#ff643c', tension: 0.3 }]
         },
-        options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#fff' } }, y: { beginAtZero: true, ticks: { color: '#fff' } } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#fff' } },
+            y: { beginAtZero: true, ticks: { color: '#fff' } }
+          }
+        }
       });
       const deptVotes = [{% for d in departments.values() %}{{ d.voted }},{% endfor %}];
       const totalVotes = deptVotes.reduce((a, b) => a + b, 0);
@@ -1396,6 +1468,10 @@ def dashboard():
             data: totalVotes === 0 ? [1] : deptVotes,
             backgroundColor: totalVotes === 0 ? ['#efe8d8'] : ['#ff643c', '#f5ebd6', '#102d54', '#801b12']
           }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false
         }
       });
     </script>
