@@ -1,11 +1,11 @@
 from collections import deque
 from datetime import datetime
-from email.message import EmailMessage
 import hashlib
+import json
 import os
 import random
-import smtplib
 import threading
+import urllib.request
 
 from flask import Flask, jsonify, redirect, render_template_string, request, session, url_for
 
@@ -14,17 +14,15 @@ app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"))
 app.secret_key = "vote_verify_secret_key"
 
 # ==========================================
-# ADMIN & AUTOMATED EMAIL CONFIG
+# ADMIN & AUTOMATED EMAIL CONFIG (RESEND API)
 # ==========================================
 ADMIN_PASSWORD = "admin2026"   # Change this to your private admin password
 AUTHORIZED_ADMINS = {"ADMIN"}  # Add Student Numbers here to grant Admin access
 
-# Gmail SMTP Config (Direct email sending with App Password)
-SMTP_ENABLED = True
-SMTP_SERVER = "smtp.gmail.com"
-SMTP_PORT = 587
-SMTP_USER = "ivanmula74@gmail.com"
-SMTP_PASSWORD = "jwymllmunpvohons"
+# Resend API Config (Works reliably on Railway / Cloud hosts)
+RESEND_ENABLED = True
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "re_C8pQxUC8_PFo3ruFz38ZFXviaHa1RT97T")
+RESEND_FROM = "Vote-Verify Elections <onboarding@resend.dev>"
 
 
 # ==========================================
@@ -154,34 +152,41 @@ def is_admin():
 
 
 def send_approval_email(to_email, full_name, student_no, login_url="http://127.0.0.1:5000/login"):
-    """Sends an automated approval email via Gmail SMTP in the background."""
+    """Sends an automated approval email via Resend API in the background."""
     subject = "Vote-Verify Elections: Your Voter Account is Approved!"
-    body = (
-        f"Hello {full_name},\n\n"
-        f"Good news! Your voter registration (Student No: {student_no}) for the "
-        f"SY 2026-2027 Vote-Verify Elections has been APPROVED by the administrator.\n\n"
-        f"You can now log in and cast your ballot at: {login_url}\n\n"
-        f"Thank you,\nVote-Verify Elections Team"
+    html_body = (
+        f"<p>Hello <strong>{full_name}</strong>,</p>"
+        f"<p>Good news! Your voter registration (Student No: <strong>{student_no}</strong>) for the "
+        f"SY 2026-2027 Vote-Verify Elections has been <strong>APPROVED</strong> by the administrator.</p>"
+        f"<p>You can now log in and cast your ballot here: <a href='{login_url}'>{login_url}</a></p>"
+        f"<p>Thank you,<br>Vote-Verify Elections Team</p>"
     )
 
-    if not SMTP_ENABLED or not SMTP_USER or not SMTP_PASSWORD:
-        print(f"\n[EMAIL PREVIEW -> {to_email}]\nSubject: {subject}\n{body}\n")
+    if not RESEND_ENABLED or not RESEND_API_KEY:
+        print(f"\n[EMAIL PREVIEW -> {to_email}]\nSubject: {subject}\n{html_body}\n")
         return False
 
     def _send():
         try:
-            msg = EmailMessage()
-            msg["Subject"] = subject
-            msg["From"] = SMTP_USER
-            msg["To"] = to_email
-            msg.set_content(body)
-            with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=6) as server:
-                server.starttls()
-                server.login(SMTP_USER, SMTP_PASSWORD)
-                server.send_message(msg)
-            print(f"[EMAIL SENT] Approval email sent to {to_email}")
+            payload = json.dumps({
+                "from": RESEND_FROM,
+                "to": [to_email],
+                "subject": subject,
+                "html": html_body,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.resend.com/emails",
+                data=payload,
+                headers={
+                    "Authorization": f"Bearer {RESEND_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                print(f"[EMAIL SENT] Resend API status {resp.status} for {to_email}")
         except Exception as e:
-            print(f"[EMAIL ERROR] Could not send to {to_email}: {e}")
+            print(f"[EMAIL ERROR] Resend API failed for {to_email}: {e}")
 
     threading.Thread(target=_send, daemon=True).start()
     return True
