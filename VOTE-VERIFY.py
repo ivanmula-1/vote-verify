@@ -21,7 +21,7 @@ AUTHORIZED_ADMINS = {"ADMIN"}  # Add Student Numbers here to grant Admin access
 
 # Resend API Config (Works reliably on Railway / Cloud hosts)
 RESEND_ENABLED = True
-RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "re_C8pQxUC8_PFo3ruFz38ZFXviaHa1RT97T")
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 RESEND_FROM = "Vote-Verify Elections <onboarding@resend.dev>"
 
 
