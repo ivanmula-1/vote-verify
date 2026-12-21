@@ -206,7 +206,7 @@ def get_stats():
 
 
 def get_leading_per_position():
-    """Returns leading candidate info (with photo & percentage) for each position."""
+    """Returns leading candidate info for each position."""
     results = []
     for pos in POSITION_ORDER:
         pos_cands = [c for c in CANDIDATES if c["position"] == pos]
